@@ -1,13 +1,38 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Trophy, Users, Target, Flame } from 'lucide-react';
+import { ArrowLeft, Download, Trophy, Users, Target, Flame, Crown } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import { apiFetch } from '../utils/api';
+import { apiFetch, getStoredToken } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function ReportDetailPage() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  async function handleDownloadCsv() {
+    try {
+      const token = getStoredToken();
+      const res = await fetch(`/api/reports/${report.id}/csv`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Gagal mengunduh CSV.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `quiznow-report-${report.pin}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert('Gagal mengunduh file CSV.');
+    }
+  }
 
   useEffect(() => {
     apiFetch(`/api/reports/${id}`)
@@ -66,13 +91,23 @@ export default function ReportDetailPage() {
             </p>
           </div>
 
-          <a
-            href={`/api/reports/${report.id}/csv`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#26890c] hover:bg-[#1f720a] text-white font-extrabold text-sm btn-3d self-start"
-          >
-            <Download className="w-4 h-4" />
-            Unduh CSV
-          </a>
+          {user?.limits?.allowCsvExport ? (
+            <button
+              onClick={handleDownloadCsv}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#26890c] hover:bg-[#1f720a] text-white font-extrabold text-sm btn-3d self-start cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Unduh CSV
+            </button>
+          ) : (
+            <Link
+              to="/pricing"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-extrabold text-sm btn-3d self-start"
+            >
+              <Crown className="w-4 h-4" />
+              Unduh CSV (Business)
+            </Link>
+          )}
         </div>
 
         {/* Summary KPI Cards */}

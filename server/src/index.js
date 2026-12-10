@@ -8,6 +8,7 @@ import { Server } from 'socket.io';
 import authRoutes from './routes/auth.js';
 import quizRoutes from './routes/quizzes.js';
 import reportRoutes from './routes/reports.js';
+import billingRoutes from './routes/billing.js';
 import { GameManager } from './game/GameManager.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -37,6 +38,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/billing', billingRoutes);
 
 // Serve built React frontend if available
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db.js';
-import { optionalAuth } from '../auth.js';
+import { optionalAuth, requireAuth } from '../auth.js';
 
 const router = Router();
 
@@ -40,7 +40,13 @@ router.get('/:id', (req, res) => {
   });
 });
 
-router.get('/:id/csv', (req, res) => {
+router.get('/:id/csv', requireAuth, (req, res) => {
+  if (!req.user.limits?.allowCsvExport) {
+    return res.status(403).json({
+      error: 'Fitur Ekspor Laporan CSV khusus untuk paket Business. Upgrade ke Business untuk mengunduh CSV!',
+      upgradeRequired: true,
+    });
+  }
   const row = db.prepare('SELECT * FROM game_reports WHERE id = ?').get(req.params.id);
   if (!row) {
     return res.status(404).json({ error: 'Laporan tidak ditemukan.' });

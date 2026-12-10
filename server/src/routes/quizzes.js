@@ -108,6 +108,24 @@ router.post('/', requireAuth, (req, res) => {
   const qErr = validateQuestions(questions);
   if (qErr) return res.status(400).json({ error: qErr });
 
+  // Enforce plan limits
+  const limits = req.user.limits || { maxQuizzes: 3, allowTypeAnswer: false };
+  if (limits.maxQuizzes !== -1) {
+    const countRow = db.prepare('SELECT COUNT(*) as count FROM quizzes WHERE user_id = ?').get(req.user.id);
+    if ((countRow?.count || 0) >= limits.maxQuizzes) {
+      return res.status(403).json({
+        error: `Paket ${req.user.planName} dibatasi maksimal ${limits.maxQuizzes} kuis. Upgrade ke Pro untuk membuat kuis tanpa batas!`,
+        upgradeRequired: true,
+      });
+    }
+  }
+  if (!limits.allowTypeAnswer && questions.some((q) => q.type === 'type_answer')) {
+    return res.status(403).json({
+      error: 'Tipe soal "Ketik Jawaban" tersedia mulai paket Pro. Upgrade paketmu untuk menggunakannya!',
+      upgradeRequired: true,
+    });
+  }
+
   const quizId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO quizzes (id, user_id, title, description, cover_color, category, is_public)
@@ -162,6 +180,14 @@ router.put('/:id', requireAuth, (req, res) => {
   const qErr = validateQuestions(questions);
   if (qErr) return res.status(400).json({ error: qErr });
 
+  const limits = req.user.limits || { allowTypeAnswer: false };
+  if (!limits.allowTypeAnswer && questions.some((q) => q.type === 'type_answer')) {
+    return res.status(403).json({
+      error: 'Tipe soal "Ketik Jawaban" tersedia mulai paket Pro. Upgrade paketmu untuk menggunakannya!',
+      upgradeRequired: true,
+    });
+  }
+
   db.prepare(
     `UPDATE quizzes
      SET title = ?, description = ?, cover_color = ?, category = ?, is_public = ?, updated_at = datetime('now')
@@ -194,6 +220,17 @@ router.put('/:id', requireAuth, (req, res) => {
 });
 
 router.post('/:id/duplicate', requireAuth, (req, res) => {
+  const limits = req.user.limits || { maxQuizzes: 3 };
+  if (limits.maxQuizzes !== -1) {
+    const countRow = db.prepare('SELECT COUNT(*) as count FROM quizzes WHERE user_id = ?').get(req.user.id);
+    if ((countRow?.count || 0) >= limits.maxQuizzes) {
+      return res.status(403).json({
+        error: `Paket ${req.user.planName} dibatasi maksimal ${limits.maxQuizzes} kuis. Upgrade ke Pro untuk menduplikasi lebih banyak kuis!`,
+        upgradeRequired: true,
+      });
+    }
+  }
+
   const source = getQuizWithQuestions(req.params.id);
   if (!source) {
     return res.status(404).json({ error: 'Kuis tidak ditemukan.' });

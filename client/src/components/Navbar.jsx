@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Compass, PlusCircle, BarChart3, LogOut, Gamepad2 } from 'lucide-react';
+import { Compass, PlusCircle, BarChart3, LogOut, Gamepad2, Crown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import UserAvatar from './UserAvatar';
 
@@ -11,6 +11,7 @@ export default function Navbar() {
   const navLinks = [
     { to: '/discover', label: 'Jelajahi Kuis', icon: Compass },
     { to: '/reports', label: 'Laporan', icon: BarChart3 },
+    { to: '/pricing', label: 'Paket', icon: Crown },
   ];
 
   return (
@@ -66,12 +67,26 @@ export default function Navbar() {
 
           {user ? (
             <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-100">
+              <Link
+                to="/pricing"
+                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 transition"
+              >
                 <UserAvatar avatar={user.avatar} size="md" />
                 <span className="text-sm font-bold text-slate-800 hidden sm:inline">
                   {user.username}
                 </span>
-              </div>
+                {user.plan && user.plan !== 'free' && (
+                  <span
+                    className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded-md ${
+                      user.plan === 'business'
+                        ? 'bg-amber-400 text-slate-900'
+                        : 'bg-[#1368ce] text-white'
+                    }`}
+                  >
+                    {user.plan}
+                  </span>
+                )}
+              </Link>
               <button
                 onClick={() => {
                   logout();

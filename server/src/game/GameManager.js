@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { db, getQuizWithQuestions } from '../db.js';
 import { verifyToken } from '../auth.js';
+import { getUserPlanById } from '../plans.js';
 
 const BOT_PROFILES = [
   { nickname: 'BudiBot', avatar: '🤖' },
@@ -79,11 +80,15 @@ export class GameManager {
       if (decoded?.userId) hostUserId = decoded.userId;
     }
 
+    const hostPlan = getUserPlanById(hostUserId);
     const pin = this.generatePin();
     const game = {
       pin,
       hostSocketId: socket.id,
       hostUserId,
+      hostPlan: hostPlan.id,
+      hostPlanName: hostPlan.name,
+      maxPlayers: hostPlan.maxPlayers,
       quiz,
       questions: [],
       state: 'LOBBY', // LOBBY | GET_READY | QUESTION | QUESTION_RESULT | LEADERBOARD | PODIUM
@@ -114,6 +119,9 @@ export class GameManager {
     cb?.({
       ok: true,
       pin,
+      maxPlayers: game.maxPlayers,
+      hostPlan: game.hostPlan,
+      hostPlanName: game.hostPlanName,
       quiz: {
         id: quiz.id,
         title: quiz.title,
@@ -141,9 +149,14 @@ export class GameManager {
     const game = this.games.get(meta.pin);
     if (!game || game.state !== 'LOBBY') return cb?.({ ok: false });
 
+    const remainingSlots = Math.max(0, game.maxPlayers - game.players.size);
+    if (remainingSlots === 0) {
+      return cb?.({ ok: false, error: `Ruangan sudah penuh (maksimal ${game.maxPlayers} pemain untuk paket ${game.hostPlanName}).` });
+    }
+
     const existingNames = new Set([...game.players.values()].map((p) => p.nickname.toLowerCase()));
     const available = BOT_PROFILES.filter((b) => !existingNames.has(b.nickname.toLowerCase()));
-    const toAdd = available.slice(0, count);
+    const toAdd = available.slice(0, Math.min(count, remainingSlots));
 
     for (const bot of toAdd) {
       const id = `bot-${crypto.randomUUID().slice(0, 8)}`;
@@ -224,6 +237,12 @@ export class GameManager {
     }
     if (game.state === 'PODIUM') {
       return cb?.({ ok: false, error: 'Game sudah selesai.' });
+    }
+    if (game.players.size >= game.maxPlayers) {
+      return cb?.({
+        ok: false,
+        error: `Ruangan sudah penuh (maksimal ${game.maxPlayers} pemain untuk paket Host).`,
+      });
     }
 
     const cleanName = String(nickname || '').trim().slice(0, 20);

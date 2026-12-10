@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { db, hashPasswordSync } from '../db.js';
 import { verifyPassword, signToken, requireAuth } from '../auth.js';
+import { formatUserWithPlan } from '../plans.js';
 
 const router = Router();
 
@@ -36,7 +37,7 @@ router.post('/register', (req, res) => {
     'INSERT INTO users (id, username, email, password_hash, avatar) VALUES (?, ?, ?, ?, ?)'
   ).run(id, cleanUsername, normalizedEmail, passwordHash, avatar);
 
-  const user = { id, username: cleanUsername, email: normalizedEmail, avatar };
+  const user = formatUserWithPlan({ id, username: cleanUsername, email: normalizedEmail, avatar, plan: 'free' });
   const token = signToken({ userId: id });
   res.status(201).json({ user, token });
 });
@@ -59,12 +60,7 @@ router.post('/login', (req, res) => {
 
   const token = signToken({ userId: user.id });
   res.json({
-    user: {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      avatar: user.avatar,
-    },
+    user: formatUserWithPlan(user),
     token,
   });
 });
@@ -114,7 +110,7 @@ router.post('/google', async (req, res) => {
     const picture = payload.picture ? String(payload.picture) : '🦊';
 
     let user = db
-      .prepare('SELECT id, username, email, avatar, google_id FROM users WHERE google_id = ? OR LOWER(email) = ?')
+      .prepare('SELECT id, username, email, avatar, google_id, plan, subscription_expires_at FROM users WHERE google_id = ? OR LOWER(email) = ?')
       .get(googleId, email);
 
     if (user) {
@@ -156,12 +152,7 @@ router.post('/google', async (req, res) => {
 
     const token = signToken({ userId: user.id });
     res.json({
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        avatar: user.avatar,
-      },
+      user: formatUserWithPlan(user),
       token,
     });
   } catch (err) {

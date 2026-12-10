@@ -35,6 +35,7 @@ export default function HostGamePage() {
   const [state, setState] = useState('LOADING'); // LOADING | LOBBY | GET_READY | QUESTION | QUESTION_RESULT | LEADERBOARD | PODIUM | ERROR
   const [error, setError] = useState('');
   const [players, setPlayers] = useState([]);
+  const [maxPlayers, setMaxPlayers] = useState(10);
   const [settings, setSettings] = useState({
     randomizeQuestions: false,
     randomizeAnswers: false,
@@ -147,6 +148,7 @@ export default function HostGamePage() {
       }
       setPin(res.pin);
       setQuiz(res.quiz);
+      setMaxPlayers(res.maxPlayers || 10);
       setTotalQuestions(res.quiz.questionCount);
       setSettings(res.settings);
       setState('LOBBY');
@@ -335,7 +337,7 @@ export default function HostGamePage() {
           <div className="flex items-center justify-between mb-6">
             <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-black/30 font-display font-extrabold text-lg">
               <Users className="w-5 h-5 text-yellow-300" />
-              {players.length} Pemain
+              {players.length} / {maxPlayers} Pemain
             </div>
 
             <button

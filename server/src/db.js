@@ -73,13 +73,38 @@ export function hashPasswordSync(password) {
   return `${salt}:${derived}`;
 }
 
-// Safe migration for existing databases without google_id column
-try {
-  db.exec('ALTER TABLE users ADD COLUMN google_id TEXT;');
-} catch {
-  // Column already exists
+// Safe migration for existing databases without google_id / subscription columns
+for (const sql of [
+  'ALTER TABLE users ADD COLUMN google_id TEXT;',
+  "ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free';",
+  'ALTER TABLE users ADD COLUMN subscription_expires_at TEXT;',
+]) {
+  try {
+    db.exec(sql);
+  } catch {
+    // Column already exists
+  }
 }
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id ON users(google_id) WHERE google_id IS NOT NULL;');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS transactions (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL UNIQUE,
+    user_id TEXT NOT NULL,
+    plan TEXT NOT NULL,
+    billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+    amount INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    provider TEXT NOT NULL DEFAULT 'midtrans',
+    snap_token TEXT,
+    snap_redirect_url TEXT,
+    payment_type TEXT,
+    paid_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+`);
 
 function seedDatabase() {
   const existingUsers = db.prepare('SELECT COUNT(*) as count FROM users').get();

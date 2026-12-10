@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { formatUserWithPlan } from './plans.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'quiznow-super-secret-dev-key-2026';
 
@@ -75,9 +76,9 @@ export function getUserFromRequest(req) {
   const payload = verifyToken(token);
   if (!payload?.userId) return null;
   const user = db
-    .prepare('SELECT id, username, email, avatar, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, username, email, avatar, plan, subscription_expires_at, created_at FROM users WHERE id = ?')
     .get(payload.userId);
-  return user || null;
+  return user ? formatUserWithPlan(user) : null;
 }
 
 export function optionalAuth(req, _res, next) {
